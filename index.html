@@ -407,6 +407,26 @@ window.addEventListener('scroll', function(){
 }, {passive:true});
 
 let scrollBack = 0;
+const W3F_KEY = 'af7840ad-a4ed-4dff-acb8-639c9703f9a3';
+function sendOrder(o){
+  const fd = new FormData();
+  fd.append('access_key', W3F_KEY);
+  fd.append('subject', 'নতুন অর্ডার ' + o.oid + ' — বনলতা হেয়ার অয়েল');
+  fd.append('from_name', 'Banalata Landing Page');
+  fd.append('order_id', o.oid);
+  fd.append('name', o.name);
+  fd.append('phone', o.phone);
+  fd.append('address', o.address);
+  fd.append('district', o.district);
+  fd.append('division', o.division);
+  fd.append('quantity', String(o.qty));
+  fd.append('unit_price', '৳' + o.unit);
+  fd.append('delivery_charge', '৳' + o.delivery);
+  fd.append('total_cod', '৳' + o.total);
+  return fetch('https://api.web3forms.com/submit', {method:'POST', body:fd, headers:{Accept:'application/json'}})
+    .then(r => r.json()).catch(() => null);
+}
+
 document.getElementById('orderForm').addEventListener('submit', function(e){
   e.preventDefault();
   if (!LETTER.test(nameEl.value)) {
@@ -429,6 +449,7 @@ document.getElementById('orderForm').addEventListener('submit', function(e){
   const delivery = currentDelivery();
   const total = UNIT * qty + delivery;
   const oid = 'BLT-' + Math.floor(100000 + Math.random()*900000);
+  const orderData = {oid, name:nameEl.value.trim(), phone:phoneEl.value, address:addrEl.value.trim(), district:districtEl.value, division:DISTRICT_TO_DIVISION[districtEl.value], qty, unit:UNIT, delivery, total};
 
   document.getElementById('pOid').textContent = oid;
   document.getElementById('pName').textContent = document.getElementById('name').value;
@@ -443,6 +464,7 @@ document.getElementById('orderForm').addEventListener('submit', function(e){
   document.getElementById('pTotal').textContent = `৳${total}`;
 
   document.getElementById('overlay').classList.add('show');
+  try { sendOrder(orderData); } catch (err) {}
 });
 
 document.getElementById('okBtn').addEventListener('click', function(){
