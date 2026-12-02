@@ -317,13 +317,148 @@ footer{background:var(--deep); color:rgba(255,255,255,.8); text-align:center; pa
 <script>
 document.getElementById('storyImg').src = document.getElementById('productImg').src;
 document.getElementById('logoImg2').src = document.getElementById('logoImg1').src;
-function loadH2C(){
-  if (window.html2canvas) return Promise.resolve();
-  return new Promise(function(res, rej){
-    const sc = document.createElement('script');
-    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-    sc.onload = res; sc.onerror = rej; document.head.appendChild(sc);
-  });
+async function drawInvoice(){
+  const S = 2, W = 420, PAD = 24, CW = W - PAD * 2;
+  const SANS = `'Hind Siliguri', system-ui, sans-serif`;
+  const SERIF = `'Tiro Bangla', 'Hind Siliguri', serif`;
+  try {
+    await Promise.all([
+      document.fonts.load(`400 16px 'Hind Siliguri'`),
+      document.fonts.load(`700 16px 'Hind Siliguri'`),
+      document.fonts.load(`400 24px 'Tiro Bangla'`)
+    ]);
+  } catch(err) {}
+  const t = function(id){ return document.getElementById(id).textContent; };
+  const logo = document.getElementById('logoImg2'), thumb = document.getElementById('pThumb');
+  try { await Promise.all([logo.decode(), thumb.decode()]); } catch(err) {}
+  const meas = document.createElement('canvas').getContext('2d');
+  const mw = function(s, f){ meas.font = f; return meas.measureText(s).width; };
+  function wrap(text, f, maxW){
+    const out = []; let line = '';
+    String(text).split(/\s+/).forEach(function(word){
+      let w = word;
+      while (w.length > 1 && mw(w, f) > maxW) {
+        let i = w.length - 1;
+        while (i > 1 && mw(w.slice(0, i), f) > maxW) i--;
+        if (line) { out.push(line); line = ''; }
+        out.push(w.slice(0, i)); w = w.slice(i);
+      }
+      const test = line ? line + ' ' + w : w;
+      if (line && mw(test, f) > maxW) { out.push(line); line = w; } else line = test;
+    });
+    if (line) out.push(line);
+    return out.length ? out : [''];
+  }
+  function paint(c, draw){
+    const txt = function(s, x, y, f, col, al){
+      if (!draw) return;
+      c.font = f; c.fillStyle = col; c.textAlign = al || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y);
+    };
+    const rr = function(x, y, w, h, r){
+      c.beginPath(); c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    };
+    let y = 0;
+    if (draw) { const lh = 42, lw = logo.naturalWidth / logo.naturalHeight * lh; c.drawImage(logo, PAD, 24, lw, lh); }
+    txt('ইনভয়েস', W - PAD, 34, `400 25.6px ${SERIF}`, '#06344d', 'right');
+    txt(t('pDate'), W - PAD, 61, `400 11.5px ${SANS}`, '#8a8375', 'right');
+    y = 86;
+    // banner
+    const idW = Math.max(mw('অর্ডার আইডি', `400 11.5px ${SANS}`), mw(t('pOid'), `700 15.2px ${SANS}`));
+    const bx = PAD + 44 + 14, bw = W - PAD - idW - 14 - bx;
+    const l1 = wrap('ধন্যবাদ! আপনার অর্ডার গৃহীত হয়েছে', `700 16.8px ${SANS}`, bw);
+    const l2 = wrap('শীঘ্রই আমরা যোগাযোগ করব', `400 12.8px ${SANS}`, bw);
+    const blockH = l1.length * 21.8 + l2.length * 21.1;
+    const ch = Math.max(44, blockH);
+    const bh = 14 + ch + 14;
+    const cTop = y + 1 + 14;
+    if (draw) {
+      c.fillStyle = '#eee7d6'; c.fillRect(0, y, W, 1); c.fillRect(0, y + bh + 1, W, 1);
+      const cx = PAD + 22, cy = cTop + ch / 2;
+      c.fillStyle = '#f0bd4a'; c.beginPath(); c.arc(cx, cy, 22, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#3a2600'; c.lineWidth = 3 * 22 / 24; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+      const k = 22 / 24, kx = cx - 11, ky = cy - 11;
+      c.moveTo(kx + 5 * k, ky + 12 * k); c.lineTo(kx + 10 * k, ky + 17 * k); c.lineTo(kx + 19 * k, ky + 7 * k); c.stroke();
+    }
+    const tTop = cTop + (ch - blockH) / 2;
+    l1.forEach(function(s, i){ txt(s, bx, tTop + i * 21.8 + 10.9, `700 16.8px ${SANS}`, '#06344d'); });
+    l2.forEach(function(s, i){ txt(s, bx, tTop + l1.length * 21.8 + i * 21.1 + 10.55, `400 12.8px ${SANS}`, '#6a6556'); });
+    const iTop = cTop + (ch - 44) / 2;
+    txt('অর্ডার আইডি', W - PAD, iTop + 9.5, `400 11.5px ${SANS}`, '#8a8375', 'right');
+    txt(t('pOid'), W - PAD, iTop + 19 + 12.5, `700 15.2px ${SANS}`, '#b9790f', 'right');
+    y += bh + 2 + 20;
+    // customer details
+    const cw2 = (CW - 18) / 2, VF = `700 15.2px ${SANS}`, LF = `400 11.5px ${SANS}`;
+    const cell = function(label, val, x, w, top){
+      const ls = wrap(val, VF, w);
+      txt(label, x, top + 9.5, LF, '#8a8375');
+      ls.forEach(function(s, i){ txt(s, x, top + 19 + i * 25.1 + 12.5, VF, '#16241f'); });
+      return 19 + ls.length * 25.1;
+    };
+    const h1 = cell('নাম', t('pName'), PAD, cw2, y), h2 = cell('ফোন', t('pPhone'), PAD + cw2 + 18, cw2, y);
+    y += Math.max(h1, h2) + 14;
+    y += cell('ঠিকানা', t('pAddress'), PAD, CW, y) + 14;
+    y += cell('জেলা', t('pLocation'), PAD, CW, y);
+    // item card
+    y += 18;
+    if (draw) {
+      c.fillStyle = '#f3f8fb'; rr(PAD, y, CW, 82, 16); c.fill();
+      c.save(); rr(PAD + 12, y + 12, 58, 58, 12); c.clip();
+      const iw = thumb.naturalWidth, ih = thumb.naturalHeight, side = Math.min(iw, ih);
+      c.drawImage(thumb, (iw - side) / 2, (ih - side) * 0.6, side, side, PAD + 12, y + 12, 58, 58);
+      c.restore();
+    }
+    txt('বনলতা হেয়ার অয়েল', PAD + 84, y + 30.5, `700 15.7px ${SANS}`, '#182019');
+    txt(t('pQty'), PAD + 84, y + 51.2, `400 12.8px ${SANS}`, '#6a6556');
+    txt(t('pItem'), PAD + CW - 12, y + 41, `700 16.8px ${SANS}`, '#06344d', 'right');
+    y += 82 + 14;
+    txt('ডেলিভারি চার্জ', PAD, y + 12.15, `400 14.7px ${SANS}`, '#3a362e');
+    txt(t('pDelivery'), W - PAD, y + 12.15, `700 14.7px ${SANS}`, '#16241f', 'right');
+    y += 24.3 + 8 + 6;
+    // total
+    if (draw) {
+      const g = c.createLinearGradient(PAD, y, PAD + CW, y + 57);
+      g.addColorStop(0, '#f7cf6a'); g.addColorStop(1, '#f0bd4a');
+      c.fillStyle = g; rr(PAD, y, CW, 57, 14); c.fill();
+    }
+    txt('সর্বমোট', PAD + 16, y + 28.5, `700 20px ${SANS}`, '#3a2600');
+    txt(t('pTotal'), W - PAD - 16, y + 28.5, `700 20px ${SANS}`, '#3a2600', 'right');
+    y += 57 + 18;
+    // footer
+    if (draw) {
+      c.strokeStyle = '#ddd6c5'; c.lineWidth = 2; c.setLineDash([6, 4]);
+      c.beginPath(); c.moveTo(PAD, y + 1); c.lineTo(W - PAD, y + 1); c.stroke(); c.setLineDash([]);
+    }
+    y += 2 + 14;
+    txt('ক্যাশ অন ডেলিভারিতে পরিশোধ করুন', W / 2, y + 10.9, `400 12.8px ${SANS}`, '#6a6556', 'center');
+    const fa = 'সহায়তা: ', fb = '01617926055';
+    const wa = mw(fa, `400 12.8px ${SANS}`), wb = mw(fb, `700 12.8px ${SANS}`), fx = (W - wa - wb) / 2;
+    txt(fa, fx, y + 21.8 + 10.9, `400 12.8px ${SANS}`, '#6a6556');
+    txt(fb, fx + wa, y + 21.8 + 10.9, `700 12.8px ${SANS}`, '#06344d');
+    y += 43.6 + 22;
+    return y;
+  }
+  const H = Math.ceil(paint(meas, false));
+  const cv = document.createElement('canvas');
+  cv.width = W * S; cv.height = H * S;
+  const ctx = cv.getContext('2d');
+  ctx.scale(S, S); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  paint(ctx, true);
+  return cv;
+}
+function showInvoice(){
+  const p = document.getElementById('poster');
+  const old = document.getElementById('posterCv');
+  if (old) old.remove();
+  window.__inv = null;
+  p.style.display = 'none';
+  drawInvoice().then(function(cv){
+    cv.id = 'posterCv';
+    cv.style.cssText = 'display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:22px;background:#fff;';
+    p.parentNode.insertBefore(cv, p);
+    window.__inv = cv;
+  }).catch(function(){ p.style.display = ''; });
 }
 
 
@@ -477,7 +612,7 @@ document.getElementById('orderForm').addEventListener('submit', function(e){
 
   document.getElementById('overlay').classList.add('show');
   document.getElementById('okBtn').focus();
-  loadH2C().catch(function(){});
+  showInvoice();
   try { sendOrder(orderData); } catch (err) {}
 });
 
@@ -489,8 +624,7 @@ document.getElementById('okBtn').addEventListener('click', function(){
 document.getElementById('dlBtn').addEventListener('click', async function(){
   let downloads = null;
   try { downloads = await window.claude?.use?.('downloads'); } catch(err) {}
-  await loadH2C();
-  const canvas = await html2canvas(document.getElementById('poster'), {backgroundColor:'#ffffff', scale:2});
+  const canvas = window.__inv || await drawInvoice();
   canvas.toBlob(async function(blob){
     if (downloads) {
       try {
